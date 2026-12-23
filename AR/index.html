@@ -83,21 +83,39 @@
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <!-- targetIndex: 0 は targets.mind 内の1枚目の画像を指す -->
+<!-- targetIndex: 0 は targets.mind 内の1枚目の画像を指す -->
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
-      <!-- 画像の上に表示するイラスト -->
-      <!-- position="横 縦 手前" scale="横 縦 奥" -->
+      <!-- billboard 属性を追加 -->
       <a-image
         src="#illustration"
-        position="0 0 0.1"
+        position="0 0 0.3"
         width="1"
         height="1"
-        animation="property: position; to: 0 0.1 0.1; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine"
+        billboard
+        animation="property: position; to: 0 0.1 0.3; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine"
       ></a-image>
     </a-entity>
-  </a-scene>
 
   <script>
+
+    // 常にカメラの方向を向くコンポーネント（ビルボード処理）
+    AFRAME.registerComponent('billboard', {
+      init: function () {
+        this.camera = null;
+        this.cameraPos = new THREE.Vector3();
+      },
+      tick: function () {
+        if (!this.camera && this.el.sceneEl.camera) {
+          this.camera = this.el.sceneEl.camera;
+        }
+        if (this.camera) {
+          // カメラのワールド座標を取得し、イラストをその方向に向ける
+          this.camera.getWorldPosition(this.cameraPos);
+          this.el.object3D.lookAt(this.cameraPos);
+        }
+      }
+    });
+    
     const sceneEl = document.querySelector('a-scene');
     const startOverlay = document.getElementById('start-overlay');
     const startButton = document.getElementById('start-button');
