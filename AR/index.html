@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>画像認識AR（イラスト＋音声）</title>
+  <!-- A-Frame と MindAR の読み込み -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+    /* 最初のスタート画面（音声の自動再生制限を解除するため） */
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      text-align: center;
+      padding: 20px;
+    }
+    #start-button {
+      margin-top: 20px;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #fff;
+      background: #00a8ff;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+    }
+    #status {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.6);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      z-index: 100;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- スタート画面 -->
+  <div id="start-overlay">
+    <h2>ARビューアー</h2>
+    <p>カメラを起動し、対象の画像を映すと<br>イラストと音声が再生されます。</p>
+    <button id="start-button">ARを開始する</button>
+  </div>
+
+  <!-- 認識状態の表示 -->
+  <div id="status">対象の画像を探しています...</div>
+
+  <!-- A-Frame / MindAR シーン -->
+  <!-- targetSrc に生成した targets.mind のパスを指定 -->
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-assets>
+      <!-- 表示するイラスト（透過PNG推奨） -->
+      <img id="illustration" src="./illustration.png" crossorigin="anonymous" />
+      <!-- 再生する音声（MP3など） -->
+      <audio id="ar-audio" src="./voice.mp3" preload="auto" loop></audio>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- targetIndex: 0 は targets.mind 内の1枚目の画像を指す -->
+    <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
+      <!-- 画像の上に表示するイラスト -->
+      <!-- position="横 縦 手前" scale="横 縦 奥" -->
+      <a-image
+        src="#illustration"
+        position="0 0 0.1"
+        width="1"
+        height="1"
+        animation="property: position; to: 0 0.1 0.1; dir: alternate; dur: 1500; loop: true; easing: easeInOutSine"
+      ></a-image>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const sceneEl = document.querySelector('a-scene');
+    const startOverlay = document.getElementById('start-overlay');
+    const startButton = document.getElementById('start-button');
+    const statusEl = document.getElementById('status');
+    const targetEl = document.getElementById('ar-target');
+    const audioEl = document.getElementById('ar-audio');
+
+    let arSystem;
+
+    sceneEl.addEventListener('loaded', () => {
+      arSystem = sceneEl.systems['mindar-image-system'];
+    });
+
+    // 「ARを開始する」ボタンが押されたとき
+    startButton.addEventListener('click', () => {
+      // 音声の再生許可を取得（一瞬再生してすぐ止める）
+      audioEl.play().then(() => {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      }).catch((err) => {
+        console.warn('音声の初期化に失敗:', err);
+      });
+
+      // ARカメラ起動
+      if (arSystem) {
+        arSystem.start();
+      }
+      startOverlay.style.display = 'none';
+      statusEl.style.display = 'block';
+    });
+
+    // 画像を認識したとき
+    targetEl.addEventListener('targetFound', () => {
+      statusEl.textContent = '画像を認識しました！';
+      audioEl.currentTime = 0;
+      audioEl.play().catch((err) => console.warn('再生エラー:', err));
+    });
+
+    // 画像がカメラから外れたとき
+    targetEl.addEventListener('targetLost', () => {
+      statusEl.textContent = '対象の画像を探しています...';
+      audioEl.pause();
+    });
+  </script>
+</body>
+</html>
